@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algoritmos Cuestionario</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh; padding: 20px; color: #333;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; color: #fff; padding: 30px 20px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.header .meta { font-size: 14px; opacity: 0.9; }
+.progress-bar { background: rgba(255,255,255,0.3); border-radius: 10px; height: 8px; margin: 20px 0; overflow: hidden; }
+.progress-fill { background: #fff; height: 100%; width: 0%; transition: width 0.4s ease; border-radius: 10px; }
+.question { background: #fff; border-radius: 16px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.question.active { display: block; }
+.q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #888; }
+.q-number { font-weight: 600; color: #667eea; }
+.q-text { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 25px; color: #222; }
+.options { display: flex; flex-direction: column; gap: 12px; }
+.option-wrapper { display: flex; flex-direction: column; }
+.option {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  border: 2px solid #e8e8e8; border-radius: 12px; background: #fafafa;
+  cursor: pointer; transition: all 0.2s; text-align: left; font-size: 15px; width: 100%;
+}
+[dir="rtl"] .option { text-align: right; flex-direction: row-reverse; }
+.option:hover:not(.disabled) { border-color: #667eea; background: #f5f3ff; }
+.option.selected { border-color: #667eea; background: #ede9fe; }
+.option.correct { border-color: #22c55e; background: #dcfce7; }
+.option.incorrect { border-color: #ef4444; background: #fee2e2; }
+.option.disabled { cursor: default; }
+.option.show-correct { border-color: #22c55e; background: #dcfce7; }
+.opt-label {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #e8e8e8;
+  font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.option.selected .opt-label { background: #667eea; color: #fff; }
+.option.correct .opt-label { background: #22c55e; color: #fff; }
+.option.incorrect .opt-label { background: #ef4444; color: #fff; }
+.option.show-correct .opt-label { background: #22c55e; color: #fff; }
+.opt-text { padding-top: 5px; line-height: 1.5; }
+
+/* Individual option feedback */
+.option-feedback {
+  margin: 8px 0 4px 46px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[dir="rtl"] .option-feedback { margin-left: 0; margin-right: 46px; }
+.option-feedback.correct-feedback {
+  background: #dcfce7;
+  border-left: 3px solid #22c55e;
+}
+.option-feedback.incorrect-feedback {
+  background: #fef3f2;
+  border-left: 3px solid #fca5a5;
+}
+[dir="rtl"] .option-feedback.correct-feedback,
+[dir="rtl"] .option-feedback.incorrect-feedback {
+  border-left: none;
+  border-right: 3px solid;
+}
+[dir="rtl"] .option-feedback.correct-feedback { border-right-color: #22c55e; }
+[dir="rtl"] .option-feedback.incorrect-feedback { border-right-color: #fca5a5; }
+.feedback-status {
+  font-weight: 600;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.feedback-status.correct { color: #166534; }
+.feedback-status.incorrect { color: #991b1b; }
+.feedback-rationale { color: #444; }
+
+/* Hint box */
+.hint-box {
+  margin: 12px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
+.hint-toggle {
+  width: 100%;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #92400e;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint-toggle:hover { background: #fef3c7; }
+.hint-content {
+  padding: 0 16px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s, padding 0.3s;
+  font-size: 14px;
+  color: #78350f;
+  line-height: 1.5;
+}
+.hint-box.show .hint-content {
+  padding: 0 16px 12px;
+  max-height: 200px;
+}
+
+.next-btn {
+  margin-top: 20px; width: 100%; padding: 14px;
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none;
+  border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.4); }
+.hidden { display: none !important; }
+.results { background: #fff; border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.results.active { display: block; }
+.results h2 { font-size: 28px; margin-bottom: 10px; color: #333; }
+.results .score { font-size: 64px; font-weight: 700; color: #667eea; margin: 20px 0; }
+.results .score-text { font-size: 18px; color: #666; margin-bottom: 30px; }
+.restart-btn {
+  padding: 14px 40px; background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+
+/* Math CSS */
+.math, .math-block { font-family: "Cambria Math", "Times New Roman", Times, serif; font-style: italic; }
+.math-block { display: block; text-align: center; margin: 10px 0; font-size: 110%; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; font-size: 0.9em; }
+.frac-num { border-bottom: 1px solid currentColor; padding: 0 4px 2px; line-height: 1.2; }
+.frac-den { padding: 2px 4px 0; line-height: 1.2; }
+.sqrt { white-space: nowrap; }
+.sqrt-content { border-top: 1px solid currentColor; padding: 0 3px; margin-left: 2px; }
+sup, sub { font-size: 0.75em; }
+sup { vertical-align: super; }
+sub { vertical-align: sub; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Algoritmos Cuestionario</h1>
+    <div class="meta">30 questions</div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+  <div id="quiz-container">
+        <div class="question" data-index="0">
+          <div class="q-header">
+            <span class="q-number">Question 1</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es la definición principal de un algoritmo según el material proporcionado?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Esta definición destaca que un algoritmo es una secuencia lógica con un inicio y un fin definido que busca alcanzar un objetivo específico.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Un conjunto de pasos ordenados y finitos para resolver un problema.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta definición destaca que un algoritmo es una secuencia lógica con un inicio y un fin definido que busca alcanzar un objetivo específico.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Aunque se usan en programación, los algoritmos son conceptos lógicos que incluso aplicamos en la vida diaria sin necesidad de código.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Un lenguaje de programación complejo que solo las computadoras entienden.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Aunque se usan en programación, los algoritmos son conceptos lógicos que incluso aplicamos en la vida diaria sin necesidad de código.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esta es la definición de un diagrama de flujo, el cual sirve para visualizar el algoritmo, pero no es el algoritmo en sí mismo.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Una representación gráfica con flechas y símbolos geométricos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta es la definición de un diagrama de flujo, el cual sirve para visualizar el algoritmo, pero no es el algoritmo en sí mismo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Los algoritmos pueden incluir operaciones matemáticas, pero también pueden ser instrucciones simples como seguir una receta.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Una operación matemática que siempre involucra sumas y divisiones.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Los algoritmos pueden incluir operaciones matemáticas, pero también pueden ser instrucciones simples como seguir una receta.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="1">
+          <div class="q-header">
+            <span class="q-number">Question 2</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En un diagrama de flujo, ¿qué símbolo se utiliza para representar el inicio o el fin de un proceso?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El rectángulo se utiliza específicamente para representar procesos o acciones, no para marcar los límites del flujo.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Rectángulo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rectángulo se utiliza específicamente para representar procesos o acciones, no para marcar los límites del flujo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="El rombo tiene la función de representar decisiones o condiciones dentro de la secuencia lógica.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Rombo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rombo tiene la función de representar decisiones o condiciones dentro de la secuencia lógica.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="El óvalo es el símbolo estándar para indicar el punto donde comienza y donde termina la ejecución del algoritmo.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Óvalo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El óvalo es el símbolo estándar para indicar el punto donde comienza y donde termina la ejecución del algoritmo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Este símbolo se reserva para las entradas y salidas de datos, como leer un número o mostrar un resultado.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Paralelogramo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Este símbolo se reserva para las entradas y salidas de datos, como leer un número o mostrar un resultado.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="2">
+          <div class="q-header">
+            <span class="q-number">Question 3</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Si un algoritmo debe determinar si un número es par, ¿qué operación lógica o matemática es la más adecuada para evaluar la condición?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Si el residuo de dividir un número entre $2$ es cero, se confirma matemáticamente que el número es par.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Calcular el resto de la división entre <span class="math">2</span> (<span class="math">N pmod 2</span>).</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Si el residuo de dividir un número entre <span class="math">2</span> es cero, se confirma matemáticamente que el número es par.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="La multiplicación por $2$ siempre dará un número par, pero no ayuda a identificar si el número original lo era.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Multiplicar el número por <span class="math">2</span> y ver si el resultado es mayor a cero.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La multiplicación por <span class="math">2</span> siempre dará un número par, pero no ayuda a identificar si el número original lo era.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Aunque podría funcionar, no es la operación más eficiente ni la técnica estándar de condicionales descrita en los ejemplos.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Restar <span class="math">2</span> al número sucesivamente hasta llegar a cero.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Aunque podría funcionar, no es la operación más eficiente ni la técnica estándar de condicionales descrita en los ejemplos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La división entre $10$ sirve para analizar dígitos o potencias, pero no determina la paridad de un número.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Dividir el número entre <span class="math">10</span> para observar los decimales.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La división entre <span class="math">10</span> sirve para analizar dígitos o potencias, pero no determina la paridad de un número.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="3">
+          <div class="q-header">
+            <span class="q-number">Question 4</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué característica de un algoritmo asegura que las instrucciones no tengan ambigüedades y sean fáciles de seguir?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La finitud se refiere a que el algoritmo debe terminar en algún momento, no necesariamente a la claridad de sus pasos.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Finitud</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La finitud se refiere a que el algoritmo debe terminar en algún momento, no necesariamente a la claridad de sus pasos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="La precisión garantiza que cada paso esté claramente definido para evitar interpretaciones erróneas por parte de quien lo ejecute.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Precisión</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La precisión garantiza que cada paso esté claramente definido para evitar interpretaciones erróneas por parte de quien lo ejecute.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="La efectividad asegura que el problema se resuelva, pero un paso puede ser efectivo y aun así ser confuso si no es preciso.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Efectividad</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La efectividad asegura que el problema se resuelva, pero un paso puede ser efectivo y aun así ser confuso si no es preciso.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El orden lógico establece la secuencia, pero la claridad individual de cada instrucción depende de la precisión.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Orden lógico</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El orden lógico establece la secuencia, pero la claridad individual de cada instrucción depende de la precisión.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="4">
+          <div class="q-header">
+            <span class="q-number">Question 5</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es la función principal de un rombo en un diagrama de flujo?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Los cálculos y operaciones se representan generalmente mediante rectángulos de proceso.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Realizar cálculos matemáticos complejos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Los cálculos y operaciones se representan generalmente mediante rectángulos de proceso.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="La salida de datos se representa con un paralelogramo o un símbolo de salida específico.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Mostrar el resultado final al usuario.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La salida de datos se representa con un paralelogramo o un símbolo de salida específico.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="true" data-rationale="El rombo representa un punto de bifurcación donde el flujo toma una dirección según si una condición es verdadera o falsa.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Evaluar una condición para decidir el camino a seguir.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rombo representa un punto de bifurcación donde el flujo toma una dirección según si una condición es verdadera o falsa.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Para conectar partes del diagrama se suelen usar círculos o conectores específicos, no rombos.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Conectar dos páginas diferentes del diagrama.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Para conectar partes del diagrama se suelen usar círculos o conectores específicos, no rombos.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="5">
+          <div class="q-header">
+            <span class="q-number">Question 6</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué ventaja ofrece el uso de diagramas de flujo antes de comenzar a programar un código?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Al ver el flujo gráfico, es mucho más sencillo identificar si falta un paso o si una decisión lleva a un callejón sin salida.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Permite detectar errores lógicos de manera visual.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Al ver el flujo gráfico, es mucho más sencillo identificar si falta un paso o si una decisión lleva a un callejón sin salida.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="El diagrama es una herramienta de diseño humano; la traducción al código debe hacerla el programador.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Traduce automáticamente el algoritmo a lenguaje de máquina.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El diagrama es una herramienta de diseño humano; la traducción al código debe hacerla el programador.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Las variables son esenciales en los algoritmos; el diagrama simplemente ayuda a visualizar cómo se usan.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Elimina la necesidad de utilizar variables en el algoritmo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las variables son esenciales en los algoritmos; el diagrama simplemente ayuda a visualizar cómo se usan.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La velocidad de ejecución depende de la eficiencia del código final y del hardware, no del método gráfico usado para diseñarlo.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Hace que el programa se ejecute más rápido en la computadora.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La velocidad de ejecución depende de la eficiencia del código final y del hardware, no del método gráfico usado para diseñarlo.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="6">
+          <div class="q-header">
+            <span class="q-number">Question 7</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cómo se representa la operación de asignación en la lógica algorítmica básica?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Esta es una operación de suma, no guarda el valor en una variable.">
+            <span class="opt-label">A</span>
+            <span class="opt-text"><span class="math">x + 5</span></span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta es una operación de suma, no guarda el valor en una variable.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="La asignación utiliza el signo igual para darle un valor específico a una variable para su uso posterior.">
+            <span class="opt-label">B</span>
+            <span class="opt-text"><span class="math">x = 5</span></span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La asignación utiliza el signo igual para darle un valor específico a una variable para su uso posterior.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esta es una operación de división entre una variable y un número.">
+            <span class="opt-label">C</span>
+            <span class="opt-text"><span class="math">x / 5</span></span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta es una operación de división entre una variable y un número.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Esta es una comparación lógica que devuelve verdadero o falso, no asigna un valor.">
+            <span class="opt-label">D</span>
+            <span class="opt-text"><span class="math">x &gt; 5</span></span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta es una comparación lógica que devuelve verdadero o falso, no asigna un valor.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="7">
+          <div class="q-header">
+            <span class="q-number">Question 8</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En la estructura condicional 'if/else', ¿qué sucede si la condición evaluada resulta ser Falsa (FALSE)?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El algoritmo solo se detiene al llegar al símbolo de Fin, no necesariamente por una condición falsa.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">El algoritmo se detiene inmediatamente.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El algoritmo solo se detiene al llegar al símbolo de Fin, no necesariamente por una condición falsa.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="La estructura 'si no' (else) está diseñada precisamente para manejar los casos donde la condición principal no se cumple.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Se ejecuta el bloque de código alternativo (else).</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La estructura 'si no' (else) está diseñada precisamente para manejar los casos donde la condición principal no se cumple.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="A menos que exista un ciclo de repetición, una condición falsa simplemente sigue el camino programado para ese caso.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Se vuelve a pedir el ingreso de datos automáticamente.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">A menos que exista un ciclo de repetición, una condición falsa simplemente sigue el camino programado para ese caso.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Una condición falsa es un resultado lógico válido y no implica un mal funcionamiento del programa.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">El resultado siempre será un error en el sistema.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Una condición falsa es un resultado lógico válido y no implica un mal funcionamiento del programa.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="8">
+          <div class="q-header">
+            <span class="q-number">Question 9</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál de las siguientes es una 'buena práctica' mencionada para la creación de algoritmos?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Nombres como 'suma' o 'numero1' facilitan la comprensión del código para otros y para uno mismo en el futuro.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Usar nombres descriptivos para las variables.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Nombres como 'suma' o 'numero1' facilitan la comprensión del código para otros y para uno mismo en el futuro.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="La documentación es fundamental para que el trabajo sea entendible y mantenible.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Evitar el uso de comentarios o documentación para ahorrar espacio.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La documentación es fundamental para que el trabajo sea entendible y mantenible.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Es necesario probar con múltiples valores (casos verdaderos, falsos, límites) para asegurar que siempre funcione bien.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Probar el algoritmo con un solo valor para ir más rápido.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Es necesario probar con múltiples valores (casos verdaderos, falsos, límites) para asegurar que siempre funcione bien.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La ambigüedad es contraria a la característica de precisión necesaria en todo algoritmo.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Crear pasos ambiguos para que el programador decida qué hacer.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La ambigüedad es contraria a la característica de precisión necesaria en todo algoritmo.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="9">
+          <div class="q-header">
+            <span class="q-number">Question 10</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Si tenemos el paso 'Leer el segundo número (B)' en un algoritmo de suma, ¿qué símbolo del diagrama de flujo le corresponde?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La lectura de datos no es un proceso interno o cálculo, sino una interacción de entrada/salida.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Rectángulo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La lectura de datos no es un proceso interno o cálculo, sino una interacción de entrada/salida.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="El paralelogramo representa la entrada de datos desde el usuario o la salida de información hacia él.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Paralelogramo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El paralelogramo representa la entrada de datos desde el usuario o la salida de información hacia él.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Este paso está en medio del proceso, por lo que no puede ser el inicio ni el fin.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Óvalo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Este paso está en medio del proceso, por lo que no puede ser el inicio ni el fin.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La flecha indica la dirección del flujo, pero no contiene la acción de leer los datos.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Flecha</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La flecha indica la dirección del flujo, pero no contiene la acción de leer los datos.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="10">
+          <div class="q-header">
+            <span class="q-number">Question 11</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿A qué se refiere la característica de 'Finitud' en un algoritmo?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Un algoritmo es independiente del lenguaje; la finitud es una propiedad lógica de sus pasos.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">A que el algoritmo debe ser escrito en un lenguaje de programación específico.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Un algoritmo es independiente del lenguaje; la finitud es una propiedad lógica de sus pasos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Un algoritmo no puede ejecutarse infinitamente; debe resolver el problema en un tiempo y pasos determinados.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">A que debe tener un número limitado de pasos y un final definido.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Un algoritmo no puede ejecutarse infinitamente; debe resolver el problema en un tiempo y pasos determinados.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esta descripción se acerca más a la generalidad, no a la finitud.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">A que el algoritmo debe poder resolver cualquier tipo de problema matemático.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta descripción se acerca más a la generalidad, no a la finitud.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="No hay un límite de símbolos; la finitud se refiere a que el proceso termine, sin importar cuántos pasos tome.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">A que no puede contener más de cinco símbolos en su diagrama.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">No hay un límite de símbolos; la finitud se refiere a que el proceso termine, sin importar cuántos pasos tome.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="11">
+          <div class="q-header">
+            <span class="q-number">Question 12</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué representa la flecha en un diagrama de flujo?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La multiplicación se indica con el símbolo $*$ dentro de un bloque de proceso.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Una operación de multiplicación.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La multiplicación se indica con el símbolo <span class="math">*</span> dentro de un bloque de proceso.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Las flechas conectan los símbolos y muestran la secuencia lógica que debe seguir el proceso desde el inicio.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">El orden de ejecución de los pasos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las flechas conectan los símbolos y muestran la secuencia lógica que debe seguir el proceso desde el inicio.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Eso describe a una variable, no al conector del diagrama.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Un valor que cambia constantemente.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Eso describe a una variable, no al conector del diagrama.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Las flechas son componentes esenciales y correctos de cualquier diagrama de flujo funcional.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Un error en la lógica del diagrama.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las flechas son componentes esenciales y correctos de cualquier diagrama de flujo funcional.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="12">
+          <div class="q-header">
+            <span class="q-number">Question 13</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En el ejemplo de sumar dos números, ¿cuál es el paso correcto que sigue inmediatamente después de leer los valores de A y B?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="No se puede mostrar el resultado antes de haber realizado la operación matemática correspondiente.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Mostrar el resultado al usuario.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">No se puede mostrar el resultado antes de haber realizado la operación matemática correspondiente.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Una vez obtenidos los datos de entrada, el siguiente paso lógico es procesarlos mediante la operación deseada.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Calcular la suma: <span class="math">Resultado = A + B</span>.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Una vez obtenidos los datos de entrada, el siguiente paso lógico es procesarlos mediante la operación deseada.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Si el algoritmo termina justo después de leer, nunca cumpliría su objetivo de entregar la suma.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Finalizar el algoritmo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Si el algoritmo termina justo después de leer, nunca cumpliría su objetivo de entregar la suma.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Este paso pertenece a un algoritmo diferente y no es necesario para una suma básica.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Preguntar si los números son pares o impares.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Este paso pertenece a un algoritmo diferente y no es necesario para una suma básica.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="13">
+          <div class="q-header">
+            <span class="q-number">Question 14</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Al crear un algoritmo para calcular el área de un rectángulo, ¿qué datos de entrada son estrictamente necesarios?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El área es lo que queremos calcular, por lo que no puede ser un dato de entrada.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">El área y el perímetro.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El área es lo que queremos calcular, por lo que no puede ser un dato de entrada.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="De acuerdo con la fórmula matemática del rectángulo, estos dos valores son indispensables para obtener el área.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">La base y la altura.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">De acuerdo con la fórmula matemática del rectángulo, estos dos valores son indispensables para obtener el área.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="A diferencia del cuadrado, el rectángulo requiere conocer dos dimensiones distintas (base y altura).">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Solo la medida de uno de sus lados.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">A diferencia del cuadrado, el rectángulo requiere conocer dos dimensiones distintas (base y altura).</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Estos datos son estéticos o espaciales y no influyen en el cálculo matemático de la superficie.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">El color y la posición del rectángulo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Estos datos son estéticos o espaciales y no influyen en el cálculo matemático de la superficie.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="14">
+          <div class="q-header">
+            <span class="q-number">Question 15</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Por qué es importante 'probar con datos' un algoritmo?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Las pruebas permiten asegurar que el algoritmo maneja bien todas las posibilidades, como números positivos, negativos o ceros.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Para verificar que el algoritmo funciona correctamente en diferentes escenarios.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las pruebas permiten asegurar que el algoritmo maneja bien todas las posibilidades, como números positivos, negativos o ceros.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Las pruebas son un proceso de validación lógica, no una mejora estética del diagrama.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Para que el diagrama de flujo se vea más colorido.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las pruebas son un proceso de validación lógica, no una mejora estética del diagrama.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Más que un requisito de lenguaje, es una necesidad lógica para garantizar la calidad y precisión del algoritmo.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Porque es un requisito obligatorio de todos los lenguajes de programación.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Más que un requisito de lenguaje, es una necesidad lógica para garantizar la calidad y precisión del algoritmo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Las pruebas sirven para validar lo existente, no para eliminar instrucciones de forma arbitraria.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Para borrar los pasos que no se usaron.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las pruebas sirven para validar lo existente, no para eliminar instrucciones de forma arbitraria.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="15">
+          <div class="q-header">
+            <span class="q-number">Question 16</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es el propósito del bloque 'else' en una comparación de condicionales?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La repetición se logra con bucles, no con la estructura 'else', que es de selección única.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Repetir el primer bloque de instrucciones varias veces.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La repetición se logra con bucles, no con la estructura 'else', que es de selección única.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="El 'else' actúa como un plan de respaldo o camino alternativo para cuando la evaluación lógica es falsa.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Definir qué hacer cuando la condición inicial NO se cumple.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El 'else' actúa como un plan de respaldo o camino alternativo para cuando la evaluación lógica es falsa.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="El final se indica con el óvalo de 'Fin', el 'else' es solo una parte de la toma de decisiones interna.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Indicar el final absoluto del algoritmo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El final se indica con el óvalo de 'Fin', el 'else' es solo una parte de la toma de decisiones interna.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El 'else' maneja lógica de negocio y flujo de datos, no corrección de texto.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Verificar si hay errores ortográficos en el texto.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El 'else' maneja lógica de negocio y flujo de datos, no corrección de texto.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="16">
+          <div class="q-header">
+            <span class="q-number">Question 17</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué símbolo usarías para representar la acción 'Calcular suma = num1 + num2'?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El cálculo es un proceso de transformación de datos, no un punto de inicio o término.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Óvalo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El cálculo es un proceso de transformación de datos, no un punto de inicio o término.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="El rectángulo es el estándar para procesos, acciones matemáticas y asignaciones dentro de un diagrama de flujo.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Rectángulo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rectángulo es el estándar para procesos, acciones matemáticas y asignaciones dentro de un diagrama de flujo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Un cálculo no es una pregunta con dos caminos, sino una acción directa.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Rombo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Un cálculo no es una pregunta con dos caminos, sino una acción directa.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El cálculo ocurre internamente en el sistema, no es una entrada de datos del usuario.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Paralelogramo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El cálculo ocurre internamente en el sistema, no es una entrada de datos del usuario.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="17">
+          <div class="q-header">
+            <span class="q-number">Question 18</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es el resultado de un algoritmo si se introduce el número <span class="math">7</span> en el ejemplo de par o impar?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Al dividir $7$ entre $2$, el resto es $1$, lo cual no cumple la condición de ser igual a cero.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">PAR</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Al dividir <span class="math">7</span> entre <span class="math">2</span>, el resto es <span class="math">1</span>, lo cual no cumple la condición de ser igual a cero.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Puesto que $7 \pmod 2 = 1$, el algoritmo sigue el camino de la condición falsa, resultando en 'impar'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">IMPAR</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Puesto que <span class="math">7 pmod 2 = 1</span>, el algoritmo sigue el camino de la condición falsa, resultando en 'impar'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="El algoritmo está diseñado para manejar cualquier número entero; el $7$ es un valor válido.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Error de sistema</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El algoritmo está diseñado para manejar cualquier número entero; el <span class="math">7</span> es un valor válido.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Cero es un posible resto, pero el resultado final que se muestra al usuario es la palabra 'IMPAR'.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Cero</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Cero es un posible resto, pero el resultado final que se muestra al usuario es la palabra 'IMPAR'.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="18">
+          <div class="q-header">
+            <span class="q-number">Question 19</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué significa que un algoritmo deba tener un 'Orden lógico'?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Cada paso suele ser distinto; lo importante es la secuencia en la que ocurren.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Que todos los pasos deben ser iguales entre sí.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Cada paso suele ser distinto; lo importante es la secuencia en la que ocurren.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="No se puede mostrar un resultado antes de calcularlo, por ejemplo; la cronología de las acciones es vital.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Que los pasos deben seguir una secuencia coherente para llegar al resultado.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">No se puede mostrar un resultado antes de calcularlo, por ejemplo; la cronología de las acciones es vital.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="La dirección visual no define la lógica; se refiere a la jerarquía y dependencia de los pasos.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Que el algoritmo debe escribirse de derecha a izquierda.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La dirección visual no define la lógica; se refiere a la jerarquía y dependencia de los pasos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El orden lógico es una propiedad de la estructura del algoritmo, no una restricción sobre los valores numéricos.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Que solo se pueden usar números primos en las operaciones.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El orden lógico es una propiedad de la estructura del algoritmo, no una restricción sobre los valores numéricos.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="19">
+          <div class="q-header">
+            <span class="q-number">Question 20</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En el contexto de algoritmos, ¿qué es 'x = 5'?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Una condición suele comparar valores (ej. ¿es x igual a 5?), mientras que aquí se está definiendo el valor.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Una condición</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Una condición suele comparar valores (ej. ¿es x igual a 5?), mientras que aquí se está definiendo el valor.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Se está asignando el valor numérico $5$ al espacio de memoria identificado como 'x'.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Una asignación</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Se está asignando el valor numérico <span class="math">5</span> al espacio de memoria identificado como 'x'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Normalmente es un paso intermedio para inicializar datos antes de realizar cálculos.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Un resultado final</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Normalmente es un paso intermedio para inicializar datos antes de realizar cálculos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Los símbolos de inicio son gráficos (óvalos), no sentencias de asignación de variables.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Un símbolo de inicio</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Los símbolos de inicio son gráficos (óvalos), no sentencias de asignación de variables.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="20">
+          <div class="q-header">
+            <span class="q-number">Question 21</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Si un diagrama de flujo no tiene flechas, ¿cuál es el principal problema que surge?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Sin flechas, el usuario no sabe si el flujo va de arriba hacia abajo, de lado o si hay saltos condicionales.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">No se puede saber en qué orden se deben ejecutar los pasos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Sin flechas, el usuario no sabe si el flujo va de arriba hacia abajo, de lado o si hay saltos condicionales.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="El significado de los símbolos viene dado por su forma, no por su color ni por la presencia de flechas.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Los colores de los símbolos perderían su significado.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El significado de los símbolos viene dado por su forma, no por su color ni por la presencia de flechas.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="La finitud depende de la lógica del algoritmo, no de si los conectores visuales están dibujados.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">El algoritmo se volvería infinito automáticamente.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La finitud depende de la lógica del algoritmo, no de si los conectores visuales están dibujados.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La matemática del proceso no cambia, pero la capacidad humana de entender la secuencia se pierde totalmente.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Las operaciones matemáticas darían resultados incorrectos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La matemática del proceso no cambia, pero la capacidad humana de entender la secuencia se pierde totalmente.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="21">
+          <div class="q-header">
+            <span class="q-number">Question 22</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál de estos ejemplos es un algoritmo usado en la vida cotidiana según el texto?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Esta es una actividad pasiva, no un conjunto de instrucciones que seguimos paso a paso para resolver algo.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Ver una película en el cine.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esta es una actividad pasiva, no un conjunto de instrucciones que seguimos paso a paso para resolver algo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="El GPS proporciona una serie de pasos ordenados (gire a la derecha, avance 200m) para llegar a un destino.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Seguir instrucciones de navegación GPS.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El GPS proporciona una serie de pasos ordenados (gire a la derecha, avance 200m) para llegar a un destino.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Dormir es una función biológica, no una serie de pasos lógicos estructurados para resolver un problema.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Dormir ocho horas diarias.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Dormir es una función biológica, no una serie de pasos lógicos estructurados para resolver un problema.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Esto es una observación, aunque podría ser el inicio de un algoritmo, por sí solo no es el proceso completo.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Mirar el cielo para ver si llueve.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esto es una observación, aunque podría ser el inicio de un algoritmo, por sí solo no es el proceso completo.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="22">
+          <div class="q-header">
+            <span class="q-number">Question 23</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué símbolo se utiliza para representar la salida de un resultado, como 'Mostrar el Resultado'?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El rectángulo es para procesos internos, no para la comunicación de resultados al exterior.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Rectángulo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rectángulo es para procesos internos, no para la comunicación de resultados al exterior.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="El paralelogramo representa tanto la entrada de datos como la salida (mostrar resultados) en un diagrama.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Paralelogramo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El paralelogramo representa tanto la entrada de datos como la salida (mostrar resultados) en un diagrama.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="El rombo se limita a la toma de decisiones, no a la exhibición de datos finales.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Rombo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El rombo se limita a la toma de decisiones, no a la exhibición de datos finales.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El óvalo solo marca los límites de inicio y fin, no las acciones de salida de datos.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Óvalo</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El óvalo solo marca los límites de inicio y fin, no las acciones de salida de datos.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="23">
+          <div class="q-header">
+            <span class="q-number">Question 24</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es la función de 'Documentar pasos' en la creación de algoritmos?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="La documentación ayuda a que otros (o tú mismo después) entiendan la lógica detrás de cada instrucción.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Explicar qué hace cada parte del algoritmo para facilitar su comprensión posterior.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La documentación ayuda a que otros (o tú mismo después) entiendan la lógica detrás de cada instrucción.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="El objetivo es la claridad, no aumentar la extensión del documento de forma innecesaria.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Hacer que el algoritmo ocupe más páginas.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El objetivo es la claridad, no aumentar la extensión del documento de forma innecesaria.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="La documentación acompaña a las operaciones, no las reemplaza.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Cambiar las operaciones matemáticas por texto.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La documentación acompaña a las operaciones, no las reemplaza.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Al contrario, documentar ayuda a exponer la lógica y facilita encontrar fallas.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Ocultar los errores lógicos del diagrama.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Al contrario, documentar ayuda a exponer la lógica y facilita encontrar fallas.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="24">
+          <div class="q-header">
+            <span class="q-number">Question 25</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En el ejercicio de comparar dos números para ver cuál es el mayor, ¿qué sucedería si ambos números son iguales?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="Un buen algoritmo debe estar diseñado para manejar todas las comparaciones posibles, incluyendo la igualdad.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">El algoritmo se bloquea.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Un buen algoritmo debe estar diseñado para manejar todas las comparaciones posibles, incluyendo la igualdad.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Si solo comparamos 'A &gt; B', el caso de igualdad caería en el 'else', por lo que es mejor considerar un caso específico para cuando son iguales.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Se requiere una condición adicional para manejar la igualdad.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Si solo comparamos 'A &gt; B', el caso de igualdad caería en el 'else', por lo que es mejor considerar un caso específico para cuando son iguales.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esto sería un error lógico, ya que ninguno es mayor que el otro.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">El resultado siempre será el primer número.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esto sería un error lógico, ya que ninguno es mayor que el otro.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La suma no tiene relación con una comparación de magnitud a menos que se especifique.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">El algoritmo suma los dos números automáticamente.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La suma no tiene relación con una comparación de magnitud a menos que se especifique.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="25">
+          <div class="q-header">
+            <span class="q-number">Question 26</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Qué significa que un algoritmo sea 'Efectivo'?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La complejidad no garantiza efectividad; a veces lo simple es más efectivo.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Que utiliza muchos símbolos complejos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La complejidad no garantiza efectividad; a veces lo simple es más efectivo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Un algoritmo efectivo cumple con su propósito de proporcionar la solución buscada.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Que logra resolver el problema planteado de manera correcta.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Un algoritmo efectivo cumple con su propósito de proporcionar la solución buscada.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esto se refiere a la eficiencia temporal, mientras que la efectividad se refiere al cumplimiento del objetivo.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Que se ejecuta en menos de un segundo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esto se refiere a la eficiencia temporal, mientras que la efectividad se refiere al cumplimiento del objetivo.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="La efectividad es independiente de si el inicio es manual o automático.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Que no requiere intervención humana para empezar.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La efectividad es independiente de si el inicio es manual o automático.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="26">
+          <div class="q-header">
+            <span class="q-number">Question 27</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En un diagrama de flujo, ¿qué ocurre después de que una decisión en el rombo resulta ser Verdadera?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Las decisiones bifurcan el camino; si se cumple la condición, se procede a las acciones designadas para ese caso.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">El flujo sigue el camino marcado con 'Sí' o 'Verdadero'.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Las decisiones bifurcan el camino; si se cumple la condición, se procede a las acciones designadas para ese caso.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="El flujo continúa hacia adelante a menos que exista una flecha de retorno específica (bucle).">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Se regresa automáticamente al inicio del diagrama.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El flujo continúa hacia adelante a menos que exista una flecha de retorno específica (bucle).</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Solo se omiten los pasos que pertenecen al camino 'Falso'.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Se omiten todos los pasos siguientes hasta el fin.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Solo se omiten los pasos que pertenecen al camino 'Falso'.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Los símbolos son estáticos; lo que cambia es la dirección de la flecha que se sigue.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">El rombo se convierte en un rectángulo.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Los símbolos son estáticos; lo que cambia es la dirección de la flecha que se sigue.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="27">
+          <div class="q-header">
+            <span class="q-number">Question 28</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">¿Cuál es la utilidad de los diagramas de flujo en la comunicación de ideas?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="true" data-rationale="Al ser visual y estandarizado, es un lenguaje universal para explicar pasos y procesos sin entrar en detalles técnicos de código.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Permite que personas que no saben programar entiendan la lógica del proceso.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Al ser visual y estandarizado, es un lenguaje universal para explicar pasos y procesos sin entrar en detalles técnicos de código.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="false" data-rationale="Es un complemento visual, pero la comunicación humana sigue requiriendo explicaciones verbales o escritas.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Sustituye por completo la necesidad de hablar o escribir textos.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Es un complemento visual, pero la comunicación humana sigue requiriendo explicaciones verbales o escritas.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Al contrario, las computadoras no 'ven' el diagrama; es una herramienta de comunicación entre humanos.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Solo sirve para comunicarse con las computadoras.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Al contrario, las computadoras no 'ven' el diagrama; es una herramienta de comunicación entre humanos.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="Estandariza la representación, pero no limita la creatividad al diseñar la solución.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Obliga a que todos piensen exactamente de la misma manera.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Estandariza la representación, pero no limita la creatividad al diseñar la solución.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="28">
+          <div class="q-header">
+            <span class="q-number">Question 29</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">En el algoritmo de par o impar, ¿qué operación se realiza justo antes de entrar al rombo de decisión?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="La lectura ocurre antes, pero hay un paso de cálculo intermedio necesario para la decisión.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Leer el número <span class="math">N</span>.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">La lectura ocurre antes, pero hay un paso de cálculo intermedio necesario para la decisión.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Es necesario tener el valor del resto para que el rombo pueda preguntar si ese valor es igual a cero.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Calcular el resto de la división (<span class="math">N pmod 2</span>).</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Es necesario tener el valor del resto para que el rombo pueda preguntar si ese valor es igual a cero.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="Esto ocurre después de la decisión, no antes.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Mostrar el mensaje 'Es Par'.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Esto ocurre después de la decisión, no antes.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El proceso no puede terminar antes de haber decidido y mostrado si el número es par o impar.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Finalizar el proceso.</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El proceso no puede terminar antes de haber decidido y mostrado si el número es par o impar.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      
+        <div class="question" data-index="29">
+          <div class="q-header">
+            <span class="q-number">Question 30</span>
+            <span class="q-of">/ 30</span>
+          </div>
+          <div class="q-text">Si un algoritmo para preparar café dice: '1. Hervir agua, 2. Servir en taza, 3. Agregar café', ¿qué característica le faltaría para ser un algoritmo completo?</div>
+          
+          <div class="options">
+        <div class="option-wrapper">
+          <button class="option" data-label="A" data-correct="false" data-rationale="El proceso tiene un final claro, por lo que es finito.">
+            <span class="opt-label">A</span>
+            <span class="opt-text">Finitud</span>
+          </button>
+          <div class="option-feedback hidden" data-for="A">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El proceso tiene un final claro, por lo que es finito.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="B" data-correct="true" data-rationale="Todo algoritmo formal debe declarar explícitamente dónde comienza y dónde termina.">
+            <span class="opt-label">B</span>
+            <span class="opt-text">Inicio y Fin explícitos</span>
+          </button>
+          <div class="option-feedback hidden" data-for="B">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">Todo algoritmo formal debe declarar explícitamente dónde comienza y dónde termina.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="C" data-correct="false" data-rationale="No todos los algoritmos requieren matemáticas; preparar café es un proceso de acciones físicas.">
+            <span class="opt-label">C</span>
+            <span class="opt-text">Operaciones matemáticas</span>
+          </button>
+          <div class="option-feedback hidden" data-for="C">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">No todos los algoritmos requieren matemáticas; preparar café es un proceso de acciones físicas.</div>
+          </div>
+        </div>
+      
+        <div class="option-wrapper">
+          <button class="option" data-label="D" data-correct="false" data-rationale="El diagrama es opcional; el algoritmo puede existir perfectamente como una lista de texto.">
+            <span class="opt-label">D</span>
+            <span class="opt-text">Diagramas de colores</span>
+          </button>
+          <div class="option-feedback hidden" data-for="D">
+            <div class="feedback-status"></div>
+            <div class="feedback-rationale">El diagrama es opcional; el algoritmo puede existir perfectamente como una lista de texto.</div>
+          </div>
+        </div>
+      </div>
+          <button class="next-btn hidden">Next Question →</button>
+        </div>
+      </div>
+  <div class="results" id="results">
+    <h2>Quiz Complete!</h2>
+    <div class="score" id="score">0%</div>
+    <div class="score-text" id="score-text"></div>
+    <button class="restart-btn" onclick="restart()">Try Again</button>
+  </div>
+</div>
+<script>
+const quizData = [{"question":"¿Cuál es la definición principal de un algoritmo según el material proporcionado?","hint":"","options":[{"label":"A","text":"Un conjunto de pasos ordenados y finitos para resolver un problema.","isCorrect":true,"rationale":"Esta definición destaca que un algoritmo es una secuencia lógica con un inicio y un fin definido que busca alcanzar un objetivo específico."},{"label":"B","text":"Un lenguaje de programación complejo que solo las computadoras entienden.","isCorrect":false,"rationale":"Aunque se usan en programación, los algoritmos son conceptos lógicos que incluso aplicamos en la vida diaria sin necesidad de código."},{"label":"C","text":"Una representación gráfica con flechas y símbolos geométricos.","isCorrect":false,"rationale":"Esta es la definición de un diagrama de flujo, el cual sirve para visualizar el algoritmo, pero no es el algoritmo en sí mismo."},{"label":"D","text":"Una operación matemática que siempre involucra sumas y divisiones.","isCorrect":false,"rationale":"Los algoritmos pueden incluir operaciones matemáticas, pero también pueden ser instrucciones simples como seguir una receta."}]},{"question":"En un diagrama de flujo, ¿qué símbolo se utiliza para representar el inicio o el fin de un proceso?","hint":"","options":[{"label":"A","text":"Rectángulo","isCorrect":false,"rationale":"El rectángulo se utiliza específicamente para representar procesos o acciones, no para marcar los límites del flujo."},{"label":"B","text":"Rombo","isCorrect":false,"rationale":"El rombo tiene la función de representar decisiones o condiciones dentro de la secuencia lógica."},{"label":"C","text":"Óvalo","isCorrect":true,"rationale":"El óvalo es el símbolo estándar para indicar el punto donde comienza y donde termina la ejecución del algoritmo."},{"label":"D","text":"Paralelogramo","isCorrect":false,"rationale":"Este símbolo se reserva para las entradas y salidas de datos, como leer un número o mostrar un resultado."}]},{"question":"Si un algoritmo debe determinar si un número es par, ¿qué operación lógica o matemática es la más adecuada para evaluar la condición?","hint":"","options":[{"label":"A","text":"Calcular el resto de la división entre $2$ ($N \\pmod 2$).","isCorrect":true,"rationale":"Si el residuo de dividir un número entre $2$ es cero, se confirma matemáticamente que el número es par."},{"label":"B","text":"Multiplicar el número por $2$ y ver si el resultado es mayor a cero.","isCorrect":false,"rationale":"La multiplicación por $2$ siempre dará un número par, pero no ayuda a identificar si el número original lo era."},{"label":"C","text":"Restar $2$ al número sucesivamente hasta llegar a cero.","isCorrect":false,"rationale":"Aunque podría funcionar, no es la operación más eficiente ni la técnica estándar de condicionales descrita en los ejemplos."},{"label":"D","text":"Dividir el número entre $10$ para observar los decimales.","isCorrect":false,"rationale":"La división entre $10$ sirve para analizar dígitos o potencias, pero no determina la paridad de un número."}]},{"question":"¿Qué característica de un algoritmo asegura que las instrucciones no tengan ambigüedades y sean fáciles de seguir?","hint":"","options":[{"label":"A","text":"Finitud","isCorrect":false,"rationale":"La finitud se refiere a que el algoritmo debe terminar en algún momento, no necesariamente a la claridad de sus pasos."},{"label":"B","text":"Precisión","isCorrect":true,"rationale":"La precisión garantiza que cada paso esté claramente definido para evitar interpretaciones erróneas por parte de quien lo ejecute."},{"label":"C","text":"Efectividad","isCorrect":false,"rationale":"La efectividad asegura que el problema se resuelva, pero un paso puede ser efectivo y aun así ser confuso si no es preciso."},{"label":"D","text":"Orden lógico","isCorrect":false,"rationale":"El orden lógico establece la secuencia, pero la claridad individual de cada instrucción depende de la precisión."}]},{"question":"¿Cuál es la función principal de un rombo en un diagrama de flujo?","hint":"","options":[{"label":"A","text":"Realizar cálculos matemáticos complejos.","isCorrect":false,"rationale":"Los cálculos y operaciones se representan generalmente mediante rectángulos de proceso."},{"label":"B","text":"Mostrar el resultado final al usuario.","isCorrect":false,"rationale":"La salida de datos se representa con un paralelogramo o un símbolo de salida específico."},{"label":"C","text":"Evaluar una condición para decidir el camino a seguir.","isCorrect":true,"rationale":"El rombo representa un punto de bifurcación donde el flujo toma una dirección según si una condición es verdadera o falsa."},{"label":"D","text":"Conectar dos páginas diferentes del diagrama.","isCorrect":false,"rationale":"Para conectar partes del diagrama se suelen usar círculos o conectores específicos, no rombos."}]},{"question":"¿Qué ventaja ofrece el uso de diagramas de flujo antes de comenzar a programar un código?","hint":"","options":[{"label":"A","text":"Permite detectar errores lógicos de manera visual.","isCorrect":true,"rationale":"Al ver el flujo gráfico, es mucho más sencillo identificar si falta un paso o si una decisión lleva a un callejón sin salida."},{"label":"B","text":"Traduce automáticamente el algoritmo a lenguaje de máquina.","isCorrect":false,"rationale":"El diagrama es una herramienta de diseño humano; la traducción al código debe hacerla el programador."},{"label":"C","text":"Elimina la necesidad de utilizar variables en el algoritmo.","isCorrect":false,"rationale":"Las variables son esenciales en los algoritmos; el diagrama simplemente ayuda a visualizar cómo se usan."},{"label":"D","text":"Hace que el programa se ejecute más rápido en la computadora.","isCorrect":false,"rationale":"La velocidad de ejecución depende de la eficiencia del código final y del hardware, no del método gráfico usado para diseñarlo."}]},{"question":"¿Cómo se representa la operación de asignación en la lógica algorítmica básica?","hint":"","options":[{"label":"A","text":"$x + 5$","isCorrect":false,"rationale":"Esta es una operación de suma, no guarda el valor en una variable."},{"label":"B","text":"$x = 5$","isCorrect":true,"rationale":"La asignación utiliza el signo igual para darle un valor específico a una variable para su uso posterior."},{"label":"C","text":"$x / 5$","isCorrect":false,"rationale":"Esta es una operación de división entre una variable y un número."},{"label":"D","text":"$x > 5$","isCorrect":false,"rationale":"Esta es una comparación lógica que devuelve verdadero o falso, no asigna un valor."}]},{"question":"En la estructura condicional 'if/else', ¿qué sucede si la condición evaluada resulta ser Falsa (FALSE)?","hint":"","options":[{"label":"A","text":"El algoritmo se detiene inmediatamente.","isCorrect":false,"rationale":"El algoritmo solo se detiene al llegar al símbolo de Fin, no necesariamente por una condición falsa."},{"label":"B","text":"Se ejecuta el bloque de código alternativo (else).","isCorrect":true,"rationale":"La estructura 'si no' (else) está diseñada precisamente para manejar los casos donde la condición principal no se cumple."},{"label":"C","text":"Se vuelve a pedir el ingreso de datos automáticamente.","isCorrect":false,"rationale":"A menos que exista un ciclo de repetición, una condición falsa simplemente sigue el camino programado para ese caso."},{"label":"D","text":"El resultado siempre será un error en el sistema.","isCorrect":false,"rationale":"Una condición falsa es un resultado lógico válido y no implica un mal funcionamiento del programa."}]},{"question":"¿Cuál de las siguientes es una 'buena práctica' mencionada para la creación de algoritmos?","hint":"","options":[{"label":"A","text":"Usar nombres descriptivos para las variables.","isCorrect":true,"rationale":"Nombres como 'suma' o 'numero1' facilitan la comprensión del código para otros y para uno mismo en el futuro."},{"label":"B","text":"Evitar el uso de comentarios o documentación para ahorrar espacio.","isCorrect":false,"rationale":"La documentación es fundamental para que el trabajo sea entendible y mantenible."},{"label":"C","text":"Probar el algoritmo con un solo valor para ir más rápido.","isCorrect":false,"rationale":"Es necesario probar con múltiples valores (casos verdaderos, falsos, límites) para asegurar que siempre funcione bien."},{"label":"D","text":"Crear pasos ambiguos para que el programador decida qué hacer.","isCorrect":false,"rationale":"La ambigüedad es contraria a la característica de precisión necesaria en todo algoritmo."}]},{"question":"Si tenemos el paso 'Leer el segundo número (B)' en un algoritmo de suma, ¿qué símbolo del diagrama de flujo le corresponde?","hint":"","options":[{"label":"A","text":"Rectángulo","isCorrect":false,"rationale":"La lectura de datos no es un proceso interno o cálculo, sino una interacción de entrada/salida."},{"label":"B","text":"Paralelogramo","isCorrect":true,"rationale":"El paralelogramo representa la entrada de datos desde el usuario o la salida de información hacia él."},{"label":"C","text":"Óvalo","isCorrect":false,"rationale":"Este paso está en medio del proceso, por lo que no puede ser el inicio ni el fin."},{"label":"D","text":"Flecha","isCorrect":false,"rationale":"La flecha indica la dirección del flujo, pero no contiene la acción de leer los datos."}]},{"question":"¿A qué se refiere la característica de 'Finitud' en un algoritmo?","hint":"","options":[{"label":"A","text":"A que el algoritmo debe ser escrito en un lenguaje de programación específico.","isCorrect":false,"rationale":"Un algoritmo es independiente del lenguaje; la finitud es una propiedad lógica de sus pasos."},{"label":"B","text":"A que debe tener un número limitado de pasos y un final definido.","isCorrect":true,"rationale":"Un algoritmo no puede ejecutarse infinitamente; debe resolver el problema en un tiempo y pasos determinados."},{"label":"C","text":"A que el algoritmo debe poder resolver cualquier tipo de problema matemático.","isCorrect":false,"rationale":"Esta descripción se acerca más a la generalidad, no a la finitud."},{"label":"D","text":"A que no puede contener más de cinco símbolos en su diagrama.","isCorrect":false,"rationale":"No hay un límite de símbolos; la finitud se refiere a que el proceso termine, sin importar cuántos pasos tome."}]},{"question":"¿Qué representa la flecha en un diagrama de flujo?","hint":"","options":[{"label":"A","text":"Una operación de multiplicación.","isCorrect":false,"rationale":"La multiplicación se indica con el símbolo $*$ dentro de un bloque de proceso."},{"label":"B","text":"El orden de ejecución de los pasos.","isCorrect":true,"rationale":"Las flechas conectan los símbolos y muestran la secuencia lógica que debe seguir el proceso desde el inicio."},{"label":"C","text":"Un valor que cambia constantemente.","isCorrect":false,"rationale":"Eso describe a una variable, no al conector del diagrama."},{"label":"D","text":"Un error en la lógica del diagrama.","isCorrect":false,"rationale":"Las flechas son componentes esenciales y correctos de cualquier diagrama de flujo funcional."}]},{"question":"En el ejemplo de sumar dos números, ¿cuál es el paso correcto que sigue inmediatamente después de leer los valores de A y B?","hint":"","options":[{"label":"A","text":"Mostrar el resultado al usuario.","isCorrect":false,"rationale":"No se puede mostrar el resultado antes de haber realizado la operación matemática correspondiente."},{"label":"B","text":"Calcular la suma: $Resultado = A + B$.","isCorrect":true,"rationale":"Una vez obtenidos los datos de entrada, el siguiente paso lógico es procesarlos mediante la operación deseada."},{"label":"C","text":"Finalizar el algoritmo.","isCorrect":false,"rationale":"Si el algoritmo termina justo después de leer, nunca cumpliría su objetivo de entregar la suma."},{"label":"D","text":"Preguntar si los números son pares o impares.","isCorrect":false,"rationale":"Este paso pertenece a un algoritmo diferente y no es necesario para una suma básica."}]},{"question":"Al crear un algoritmo para calcular el área de un rectángulo, ¿qué datos de entrada son estrictamente necesarios?","hint":"","options":[{"label":"A","text":"El área y el perímetro.","isCorrect":false,"rationale":"El área es lo que queremos calcular, por lo que no puede ser un dato de entrada."},{"label":"B","text":"La base y la altura.","isCorrect":true,"rationale":"De acuerdo con la fórmula matemática del rectángulo, estos dos valores son indispensables para obtener el área."},{"label":"C","text":"Solo la medida de uno de sus lados.","isCorrect":false,"rationale":"A diferencia del cuadrado, el rectángulo requiere conocer dos dimensiones distintas (base y altura)."},{"label":"D","text":"El color y la posición del rectángulo.","isCorrect":false,"rationale":"Estos datos son estéticos o espaciales y no influyen en el cálculo matemático de la superficie."}]},{"question":"¿Por qué es importante 'probar con datos' un algoritmo?","hint":"","options":[{"label":"A","text":"Para verificar que el algoritmo funciona correctamente en diferentes escenarios.","isCorrect":true,"rationale":"Las pruebas permiten asegurar que el algoritmo maneja bien todas las posibilidades, como números positivos, negativos o ceros."},{"label":"B","text":"Para que el diagrama de flujo se vea más colorido.","isCorrect":false,"rationale":"Las pruebas son un proceso de validación lógica, no una mejora estética del diagrama."},{"label":"C","text":"Porque es un requisito obligatorio de todos los lenguajes de programación.","isCorrect":false,"rationale":"Más que un requisito de lenguaje, es una necesidad lógica para garantizar la calidad y precisión del algoritmo."},{"label":"D","text":"Para borrar los pasos que no se usaron.","isCorrect":false,"rationale":"Las pruebas sirven para validar lo existente, no para eliminar instrucciones de forma arbitraria."}]},{"question":"¿Cuál es el propósito del bloque 'else' en una comparación de condicionales?","hint":"","options":[{"label":"A","text":"Repetir el primer bloque de instrucciones varias veces.","isCorrect":false,"rationale":"La repetición se logra con bucles, no con la estructura 'else', que es de selección única."},{"label":"B","text":"Definir qué hacer cuando la condición inicial NO se cumple.","isCorrect":true,"rationale":"El 'else' actúa como un plan de respaldo o camino alternativo para cuando la evaluación lógica es falsa."},{"label":"C","text":"Indicar el final absoluto del algoritmo.","isCorrect":false,"rationale":"El final se indica con el óvalo de 'Fin', el 'else' es solo una parte de la toma de decisiones interna."},{"label":"D","text":"Verificar si hay errores ortográficos en el texto.","isCorrect":false,"rationale":"El 'else' maneja lógica de negocio y flujo de datos, no corrección de texto."}]},{"question":"¿Qué símbolo usarías para representar la acción 'Calcular suma = num1 + num2'?","hint":"","options":[{"label":"A","text":"Óvalo","isCorrect":false,"rationale":"El cálculo es un proceso de transformación de datos, no un punto de inicio o término."},{"label":"B","text":"Rectángulo","isCorrect":true,"rationale":"El rectángulo es el estándar para procesos, acciones matemáticas y asignaciones dentro de un diagrama de flujo."},{"label":"C","text":"Rombo","isCorrect":false,"rationale":"Un cálculo no es una pregunta con dos caminos, sino una acción directa."},{"label":"D","text":"Paralelogramo","isCorrect":false,"rationale":"El cálculo ocurre internamente en el sistema, no es una entrada de datos del usuario."}]},{"question":"¿Cuál es el resultado de un algoritmo si se introduce el número $7$ en el ejemplo de par o impar?","hint":"","options":[{"label":"A","text":"PAR","isCorrect":false,"rationale":"Al dividir $7$ entre $2$, el resto es $1$, lo cual no cumple la condición de ser igual a cero."},{"label":"B","text":"IMPAR","isCorrect":true,"rationale":"Puesto que $7 \\pmod 2 = 1$, el algoritmo sigue el camino de la condición falsa, resultando en 'impar'."},{"label":"C","text":"Error de sistema","isCorrect":false,"rationale":"El algoritmo está diseñado para manejar cualquier número entero; el $7$ es un valor válido."},{"label":"D","text":"Cero","isCorrect":false,"rationale":"Cero es un posible resto, pero el resultado final que se muestra al usuario es la palabra 'IMPAR'."}]},{"question":"¿Qué significa que un algoritmo deba tener un 'Orden lógico'?","hint":"","options":[{"label":"A","text":"Que todos los pasos deben ser iguales entre sí.","isCorrect":false,"rationale":"Cada paso suele ser distinto; lo importante es la secuencia en la que ocurren."},{"label":"B","text":"Que los pasos deben seguir una secuencia coherente para llegar al resultado.","isCorrect":true,"rationale":"No se puede mostrar un resultado antes de calcularlo, por ejemplo; la cronología de las acciones es vital."},{"label":"C","text":"Que el algoritmo debe escribirse de derecha a izquierda.","isCorrect":false,"rationale":"La dirección visual no define la lógica; se refiere a la jerarquía y dependencia de los pasos."},{"label":"D","text":"Que solo se pueden usar números primos en las operaciones.","isCorrect":false,"rationale":"El orden lógico es una propiedad de la estructura del algoritmo, no una restricción sobre los valores numéricos."}]},{"question":"En el contexto de algoritmos, ¿qué es 'x = 5'?","hint":"","options":[{"label":"A","text":"Una condición","isCorrect":false,"rationale":"Una condición suele comparar valores (ej. ¿es x igual a 5?), mientras que aquí se está definiendo el valor."},{"label":"B","text":"Una asignación","isCorrect":true,"rationale":"Se está asignando el valor numérico $5$ al espacio de memoria identificado como 'x'."},{"label":"C","text":"Un resultado final","isCorrect":false,"rationale":"Normalmente es un paso intermedio para inicializar datos antes de realizar cálculos."},{"label":"D","text":"Un símbolo de inicio","isCorrect":false,"rationale":"Los símbolos de inicio son gráficos (óvalos), no sentencias de asignación de variables."}]},{"question":"Si un diagrama de flujo no tiene flechas, ¿cuál es el principal problema que surge?","hint":"","options":[{"label":"A","text":"No se puede saber en qué orden se deben ejecutar los pasos.","isCorrect":true,"rationale":"Sin flechas, el usuario no sabe si el flujo va de arriba hacia abajo, de lado o si hay saltos condicionales."},{"label":"B","text":"Los colores de los símbolos perderían su significado.","isCorrect":false,"rationale":"El significado de los símbolos viene dado por su forma, no por su color ni por la presencia de flechas."},{"label":"C","text":"El algoritmo se volvería infinito automáticamente.","isCorrect":false,"rationale":"La finitud depende de la lógica del algoritmo, no de si los conectores visuales están dibujados."},{"label":"D","text":"Las operaciones matemáticas darían resultados incorrectos.","isCorrect":false,"rationale":"La matemática del proceso no cambia, pero la capacidad humana de entender la secuencia se pierde totalmente."}]},{"question":"¿Cuál de estos ejemplos es un algoritmo usado en la vida cotidiana según el texto?","hint":"","options":[{"label":"A","text":"Ver una película en el cine.","isCorrect":false,"rationale":"Esta es una actividad pasiva, no un conjunto de instrucciones que seguimos paso a paso para resolver algo."},{"label":"B","text":"Seguir instrucciones de navegación GPS.","isCorrect":true,"rationale":"El GPS proporciona una serie de pasos ordenados (gire a la derecha, avance 200m) para llegar a un destino."},{"label":"C","text":"Dormir ocho horas diarias.","isCorrect":false,"rationale":"Dormir es una función biológica, no una serie de pasos lógicos estructurados para resolver un problema."},{"label":"D","text":"Mirar el cielo para ver si llueve.","isCorrect":false,"rationale":"Esto es una observación, aunque podría ser el inicio de un algoritmo, por sí solo no es el proceso completo."}]},{"question":"¿Qué símbolo se utiliza para representar la salida de un resultado, como 'Mostrar el Resultado'?","hint":"","options":[{"label":"A","text":"Rectángulo","isCorrect":false,"rationale":"El rectángulo es para procesos internos, no para la comunicación de resultados al exterior."},{"label":"B","text":"Paralelogramo","isCorrect":true,"rationale":"El paralelogramo representa tanto la entrada de datos como la salida (mostrar resultados) en un diagrama."},{"label":"C","text":"Rombo","isCorrect":false,"rationale":"El rombo se limita a la toma de decisiones, no a la exhibición de datos finales."},{"label":"D","text":"Óvalo","isCorrect":false,"rationale":"El óvalo solo marca los límites de inicio y fin, no las acciones de salida de datos."}]},{"question":"¿Cuál es la función de 'Documentar pasos' en la creación de algoritmos?","hint":"","options":[{"label":"A","text":"Explicar qué hace cada parte del algoritmo para facilitar su comprensión posterior.","isCorrect":true,"rationale":"La documentación ayuda a que otros (o tú mismo después) entiendan la lógica detrás de cada instrucción."},{"label":"B","text":"Hacer que el algoritmo ocupe más páginas.","isCorrect":false,"rationale":"El objetivo es la claridad, no aumentar la extensión del documento de forma innecesaria."},{"label":"C","text":"Cambiar las operaciones matemáticas por texto.","isCorrect":false,"rationale":"La documentación acompaña a las operaciones, no las reemplaza."},{"label":"D","text":"Ocultar los errores lógicos del diagrama.","isCorrect":false,"rationale":"Al contrario, documentar ayuda a exponer la lógica y facilita encontrar fallas."}]},{"question":"En el ejercicio de comparar dos números para ver cuál es el mayor, ¿qué sucedería si ambos números son iguales?","hint":"","options":[{"label":"A","text":"El algoritmo se bloquea.","isCorrect":false,"rationale":"Un buen algoritmo debe estar diseñado para manejar todas las comparaciones posibles, incluyendo la igualdad."},{"label":"B","text":"Se requiere una condición adicional para manejar la igualdad.","isCorrect":true,"rationale":"Si solo comparamos 'A > B', el caso de igualdad caería en el 'else', por lo que es mejor considerar un caso específico para cuando son iguales."},{"label":"C","text":"El resultado siempre será el primer número.","isCorrect":false,"rationale":"Esto sería un error lógico, ya que ninguno es mayor que el otro."},{"label":"D","text":"El algoritmo suma los dos números automáticamente.","isCorrect":false,"rationale":"La suma no tiene relación con una comparación de magnitud a menos que se especifique."}]},{"question":"¿Qué significa que un algoritmo sea 'Efectivo'?","hint":"","options":[{"label":"A","text":"Que utiliza muchos símbolos complejos.","isCorrect":false,"rationale":"La complejidad no garantiza efectividad; a veces lo simple es más efectivo."},{"label":"B","text":"Que logra resolver el problema planteado de manera correcta.","isCorrect":true,"rationale":"Un algoritmo efectivo cumple con su propósito de proporcionar la solución buscada."},{"label":"C","text":"Que se ejecuta en menos de un segundo.","isCorrect":false,"rationale":"Esto se refiere a la eficiencia temporal, mientras que la efectividad se refiere al cumplimiento del objetivo."},{"label":"D","text":"Que no requiere intervención humana para empezar.","isCorrect":false,"rationale":"La efectividad es independiente de si el inicio es manual o automático."}]},{"question":"En un diagrama de flujo, ¿qué ocurre después de que una decisión en el rombo resulta ser Verdadera?","hint":"","options":[{"label":"A","text":"El flujo sigue el camino marcado con 'Sí' o 'Verdadero'.","isCorrect":true,"rationale":"Las decisiones bifurcan el camino; si se cumple la condición, se procede a las acciones designadas para ese caso."},{"label":"B","text":"Se regresa automáticamente al inicio del diagrama.","isCorrect":false,"rationale":"El flujo continúa hacia adelante a menos que exista una flecha de retorno específica (bucle)."},{"label":"C","text":"Se omiten todos los pasos siguientes hasta el fin.","isCorrect":false,"rationale":"Solo se omiten los pasos que pertenecen al camino 'Falso'."},{"label":"D","text":"El rombo se convierte en un rectángulo.","isCorrect":false,"rationale":"Los símbolos son estáticos; lo que cambia es la dirección de la flecha que se sigue."}]},{"question":"¿Cuál es la utilidad de los diagramas de flujo en la comunicación de ideas?","hint":"","options":[{"label":"A","text":"Permite que personas que no saben programar entiendan la lógica del proceso.","isCorrect":true,"rationale":"Al ser visual y estandarizado, es un lenguaje universal para explicar pasos y procesos sin entrar en detalles técnicos de código."},{"label":"B","text":"Sustituye por completo la necesidad de hablar o escribir textos.","isCorrect":false,"rationale":"Es un complemento visual, pero la comunicación humana sigue requiriendo explicaciones verbales o escritas."},{"label":"C","text":"Solo sirve para comunicarse con las computadoras.","isCorrect":false,"rationale":"Al contrario, las computadoras no 'ven' el diagrama; es una herramienta de comunicación entre humanos."},{"label":"D","text":"Obliga a que todos piensen exactamente de la misma manera.","isCorrect":false,"rationale":"Estandariza la representación, pero no limita la creatividad al diseñar la solución."}]},{"question":"En el algoritmo de par o impar, ¿qué operación se realiza justo antes de entrar al rombo de decisión?","hint":"","options":[{"label":"A","text":"Leer el número $N$.","isCorrect":false,"rationale":"La lectura ocurre antes, pero hay un paso de cálculo intermedio necesario para la decisión."},{"label":"B","text":"Calcular el resto de la división ($N \\pmod 2$).","isCorrect":true,"rationale":"Es necesario tener el valor del resto para que el rombo pueda preguntar si ese valor es igual a cero."},{"label":"C","text":"Mostrar el mensaje 'Es Par'.","isCorrect":false,"rationale":"Esto ocurre después de la decisión, no antes."},{"label":"D","text":"Finalizar el proceso.","isCorrect":false,"rationale":"El proceso no puede terminar antes de haber decidido y mostrado si el número es par o impar."}]},{"question":"Si un algoritmo para preparar café dice: '1. Hervir agua, 2. Servir en taza, 3. Agregar café', ¿qué característica le faltaría para ser un algoritmo completo?","hint":"","options":[{"label":"A","text":"Finitud","isCorrect":false,"rationale":"El proceso tiene un final claro, por lo que es finito."},{"label":"B","text":"Inicio y Fin explícitos","isCorrect":true,"rationale":"Todo algoritmo formal debe declarar explícitamente dónde comienza y dónde termina."},{"label":"C","text":"Operaciones matemáticas","isCorrect":false,"rationale":"No todos los algoritmos requieren matemáticas; preparar café es un proceso de acciones físicas."},{"label":"D","text":"Diagramas de colores","isCorrect":false,"rationale":"El diagrama es opcional; el algoritmo puede existir perfectamente como una lista de texto."}]}];
+const tr = {"correct":"Correct!","incorrect":"Incorrect","next":"Next Question →","seeResults":"See Results","complete":"Quiz Complete!","scoreText":"You got {correct} out of {total} correct","tryAgain":"Try Again","rightAnswer":"Right answer","notQuite":"Not quite"};
+let currentQ = 0, correctCount = 0, answered = false;
+
+function init() {
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === 0));
+  updateProgress();
+  document.querySelectorAll('.option').forEach(opt => opt.addEventListener('click', () => selectOption(opt)));
+  document.querySelectorAll('.next-btn').forEach(btn => btn.addEventListener('click', nextQuestion));
+}
+
+function selectOption(opt) {
+  if (answered) return;
+  answered = true;
+  const q = opt.closest('.question');
+  const options = q.querySelectorAll('.option');
+  const nextBtn = q.querySelector('.next-btn');
+  const isCorrect = opt.dataset.correct === 'true';
+  
+  // Mark all options as disabled
+  options.forEach(o => o.classList.add('disabled'));
+  
+  // Style selected option
+  opt.classList.add('selected', isCorrect ? 'correct' : 'incorrect');
+  
+  // Show correct answer if wrong
+  if (!isCorrect) {
+    const correctOpt = [...options].find(o => o.dataset.correct === 'true');
+    if (correctOpt) correctOpt.classList.add('show-correct');
+  }
+  
+  if (isCorrect) correctCount++;
+  
+  // Show feedback for ALL options that have rationale
+  options.forEach(o => {
+    const wrapper = o.closest('.option-wrapper');
+    const feedback = wrapper.querySelector('.option-feedback');
+    const rationale = o.dataset.rationale;
+    const isThisCorrect = o.dataset.correct === 'true';
+    
+    if (rationale && rationale.trim()) {
+      feedback.classList.remove('hidden');
+      feedback.classList.add(isThisCorrect ? 'correct-feedback' : 'incorrect-feedback');
+      
+      const statusEl = feedback.querySelector('.feedback-status');
+      statusEl.className = 'feedback-status ' + (isThisCorrect ? 'correct' : 'incorrect');
+      statusEl.innerHTML = isThisCorrect 
+        ? '✓ ' + tr.rightAnswer
+        : '✗ ' + tr.notQuite;
+    }
+  });
+  
+  nextBtn.classList.remove('hidden');
+  if (currentQ === quizData.length - 1) nextBtn.textContent = tr.seeResults;
+}
+
+function nextQuestion() {
+  answered = false;
+  currentQ++;
+  if (currentQ >= quizData.length) { showResults(); return; }
+  document.querySelectorAll('.question').forEach((q, i) => q.classList.toggle('active', i === currentQ));
+  updateProgress();
+}
+
+function updateProgress() {
+  document.querySelector('.progress-fill').style.width = (currentQ / quizData.length * 100) + '%';
+}
+
+function showResults() {
+  document.querySelectorAll('.question').forEach(q => q.classList.remove('active'));
+  document.getElementById('results').classList.add('active');
+  const pct = Math.round((correctCount / quizData.length) * 100);
+  document.getElementById('score').textContent = pct + '%';
+  document.getElementById('score-text').textContent = tr.scoreText.replace('{correct}', correctCount).replace('{total}', quizData.length);
+  document.querySelector('.progress-fill').style.width = '100%';
+}
+
+function restart() {
+  currentQ = 0; correctCount = 0; answered = false;
+  document.getElementById('results').classList.remove('active');
+  document.querySelectorAll('.question').forEach((q, i) => {
+    q.classList.toggle('active', i === 0);
+    q.querySelectorAll('.option').forEach(o => o.classList.remove('selected', 'correct', 'incorrect', 'disabled', 'show-correct'));
+    q.querySelectorAll('.option-feedback').forEach(f => {
+      f.classList.add('hidden');
+      f.classList.remove('correct-feedback', 'incorrect-feedback');
+    });
+    const btn = q.querySelector('.next-btn');
+    btn.classList.add('hidden');
+    btn.textContent = tr.next;
+  });
+  updateProgress();
+}
+
+init();
+</script>
+</body>
+</html>
